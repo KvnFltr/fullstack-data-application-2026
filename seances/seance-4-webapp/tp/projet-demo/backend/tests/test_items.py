@@ -5,28 +5,45 @@ from fastapi.testclient import TestClient
 
 
 def test_lister_items_filtre_et_limite(
-    client: TestClient, storage: Any
+    client: TestClient, owner_id: int
 ) -> None:
-    storage.items.update(
-        {
-            1: {"id": 1, "titre": "Vélo rouge", "description": None, "tarif_jour": 8.0, "disponible": True},
-            2: {"id": 2, "titre": "Tente", "description": None, "tarif_jour": 12.0, "disponible": False},
-            3: {"id": 3, "titre": "Vélo bleu", "description": None, "tarif_jour": 9.0, "disponible": True},
-        }
-    )
+    for title, price, available in (
+        ("Vélo rouge", 8.0, True),
+        ("Tente", 12.0, False),
+        ("Vélo bleu", 9.0, True),
+    ):
+        response = client.post(
+            "/items",
+            json={
+                "owner_id": owner_id,
+                "titre": title,
+                "tarif_jour": price,
+                "disponible": available,
+            },
+        )
+        assert response.status_code == 201
 
     response = client.get("/items", params={"q": "vélo", "disponible": True, "limit": 1})
 
     assert response.status_code == 200
-    assert [item["id"] for item in response.json()] == [1]
+    assert len(response.json()) == 1
+    assert response.json()[0]["titre"] in {"Vélo rouge", "Vélo bleu"}
 
 
 @pytest.mark.parametrize(
     ("payload", "field"),
     [
-        ({"titre": "ab", "tarif_jour": 8.5}, "titre"),
-        ({"titre": "Vélo", "tarif_jour": 0}, "tarif_jour"),
-        ({"titre": "Vélo", "tarif_jour": 8.5, "couleur": "rouge"}, "couleur"),
+        ({"owner_id": 1, "titre": "ab", "tarif_jour": 8.5}, "titre"),
+        ({"owner_id": 1, "titre": "Vélo", "tarif_jour": 0}, "tarif_jour"),
+        (
+            {
+                "owner_id": 1,
+                "titre": "Vélo",
+                "tarif_jour": 8.5,
+                "couleur": "rouge",
+            },
+            "couleur",
+        ),
     ],
 )
 def test_creation_item_invalide_renvoie_422(
@@ -48,13 +65,35 @@ def test_patch_item_ne_remplace_que_les_champs_fournis(
     assert response.status_code == 200
     assert response.json()["titre"] == "Vélo pliant"
     assert response.json()["description"] == "Trois vitesses"
-    assert response.json()["tarif_jour"] == 8.5
+    assert response.json()["tarif_jour"] == "8.50"
+    assert response.json()["owner"] == {
+        "id": item_velo["owner"]["id"],
+        "display_name": "Test Owner",
+    }
+    assert "email" not in response.json()["owner"]
+    assert "password_hash" not in response.json()["owner"]
+
+
+def test_creation_avec_proprietaire_inexistant_est_annulee(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/items",
+        json={
+            "owner_id": 999999,
+            "titre": "Objet invalide",
+            "tarif_jour": 8.5,
+        },
+    )
+
+    assert response.status_code == 409
+    assert client.get("/items").json() == []
 
 
 def test_remplacement_item_inexistant_renvoie_404(client: TestClient) -> None:
     response = client.put(
         "/items/999",
-        json={"titre": "Vélo", "tarif_jour": 8.5},
+        json={"owner_id": 1, "titre": "Vélo", "tarif_jour": 8.5},
     )
 
     assert response.status_code == 404

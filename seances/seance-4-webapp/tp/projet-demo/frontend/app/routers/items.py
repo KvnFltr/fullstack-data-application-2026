@@ -43,7 +43,11 @@ def create_item(
     }
     try:
         item = api_client.create_item(
-            {**values, "description": description or None}
+            {
+                **values,
+                "description": description or None,
+                "owner_id": 1,  # TODO séance 5 : utiliser l'utilisateur connecté
+            }
         )
     except ApiError as exc:
         if exc.status_code != 422:

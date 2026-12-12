@@ -10,6 +10,7 @@ from app.schemas.reservation import ReservationCreate
 def test_reservation_valide_est_acceptee() -> None:
     reservation = ReservationCreate(
         item_id=1,
+        borrower_id=1,
         date_debut=date(2026, 9, 1),
         date_fin=date(2026, 9, 5),
     )
@@ -21,6 +22,7 @@ def test_reservation_aux_dates_incoherentes_est_refusee() -> None:
     with pytest.raises(ValidationError):
         ReservationCreate(
             item_id=1,
+            borrower_id=1,
             date_debut=date(2026, 9, 5),
             date_fin=date(2026, 9, 1),
         )
