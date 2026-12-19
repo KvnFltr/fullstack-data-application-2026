@@ -34,3 +34,5 @@ class ItemRead(BaseModel):
     tarif_jour: Decimal
     disponible: bool
     owner: OwnerRead
+    average_rating: float | None
+    review_count: int

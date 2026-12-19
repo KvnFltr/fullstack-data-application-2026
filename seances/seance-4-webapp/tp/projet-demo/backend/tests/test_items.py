@@ -199,3 +199,57 @@ def test_service_refuse_la_suppression_du_materiel_d_un_autre(
 
     with pytest.raises(AccesRefuse):
         service.delete_item(item.id, current_user_id=bob.id)
+
+
+def test_ac_03_1_item_reputation_reflects_reviews_on_list_and_detail(
+    client_alice: TestClient,
+    client_bob: TestClient,
+    client_carol: TestClient,
+    item_velo: dict[str, Any],
+) -> None:
+    for borrower, start_date, end_date, rating in (
+        (client_bob, "2027-09-01", "2027-09-05", 4),
+        (client_carol, "2027-09-10", "2027-09-15", 5),
+    ):
+        reservation = borrower.post(
+            "/reservations",
+            json={
+                "item_id": item_velo["id"],
+                "date_debut": start_date,
+                "date_fin": end_date,
+            },
+        )
+        assert reservation.status_code == 201
+
+        closed = client_alice.patch(
+            f"/reservations/{reservation.json()['id']}",
+            json={"statut": "terminee"},
+        )
+        assert closed.status_code == 200
+
+        review = borrower.post(
+            f"/reservations/{reservation.json()['id']}/avis",
+            json={"note": rating},
+        )
+        assert review.status_code == 201
+
+    listed = client_bob.get("/items").json()
+    listed_item = next(row for row in listed if row["id"] == item_velo["id"])
+    detailed_item = client_bob.get(f"/items/{item_velo['id']}").json()
+
+    for item in (listed_item, detailed_item):
+        assert item["average_rating"] == 4.5
+        assert item["review_count"] == 2
+
+
+def test_ac_03_2_item_without_reviews_has_no_average_and_zero_count(
+    client: TestClient,
+    item_velo: dict[str, Any],
+) -> None:
+    listed = client.get("/items").json()
+    listed_item = next(row for row in listed if row["id"] == item_velo["id"])
+    detailed_item = client.get(f"/items/{item_velo['id']}").json()
+
+    for item in (listed_item, detailed_item):
+        assert item["average_rating"] is None
+        assert item["review_count"] == 0

@@ -111,7 +111,6 @@
 - **Objectif** : exposer la moyenne et le nombre d'avis sur les lectures d'annonces, sans compteur
   dénormalisé.
 - **Fichiers touchés** :
-  - `backend/app/models/item.py`
   - `backend/app/schemas/item.py`
   - `backend/app/repositories/item.py`
   - `backend/app/services/item.py`
