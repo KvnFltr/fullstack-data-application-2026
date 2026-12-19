@@ -21,12 +21,14 @@ class ReservationRead(BaseModel):
 
     id: int
     item_id: int
+    borrower_id: int
     date_debut: date
     date_fin: date
-    statut: Literal["active", "annulee"]
+    statut: Literal["active", "annulee", "terminee"]
+    avis_depose: bool
 
 
 class ReservationUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    statut: Literal["annulee"]
+    statut: Literal["annulee", "terminee"]

@@ -74,6 +74,7 @@ def item_detail(
     status_code: int = 200,
 ):
     item = api_client.get_item(item_id)
+    current_user = api_client.get_current_user(token) if token else None
     return templates.TemplateResponse(
         request=request,
         name="items/detail.html",
@@ -82,6 +83,7 @@ def item_detail(
             "reservations": (
                 api_client.list_reservations(item_id, token) if token else []
             ),
+            "current_user": current_user,
             "errors": errors or [],
             "reservation_values": reservation_values or {},
             "confirmation": confirmation,

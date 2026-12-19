@@ -78,6 +78,9 @@ class ApiClient:
     def get_item(self, item_id: int) -> dict[str, Any]:
         return self._request("GET", f"/items/{item_id}")
 
+    def get_current_user(self, token: str) -> dict[str, Any]:
+        return self._request("GET", "/auth/me", token=token)
+
     def create_item(
         self, data: dict[str, Any], token: str | None
     ) -> dict[str, Any]:
@@ -106,6 +109,29 @@ class ApiClient:
             f"/reservations/{reservation_id}",
             token=token,
             json={"statut": "annulee"},
+        )
+
+    def complete_reservation(
+        self, reservation_id: int, token: str | None
+    ) -> dict[str, Any]:
+        return self._request(
+            "PATCH",
+            f"/reservations/{reservation_id}",
+            token=token,
+            json={"statut": "terminee"},
+        )
+
+    def create_review(
+        self,
+        reservation_id: int,
+        data: dict[str, Any],
+        token: str | None,
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/reservations/{reservation_id}/avis",
+            token=token,
+            json=data,
         )
 
 

@@ -280,3 +280,70 @@ def test_annulation_reservation_est_reservee_aux_parties(
     )
 
     assert response.status_code == expected_status
+
+
+def test_ac_01_1_owner_closes_active_reservation(
+    client_alice: TestClient,
+    reservation: dict[str, Any],
+) -> None:
+    response = client_alice.patch(
+        f"/reservations/{reservation['id']}", json={"statut": "terminee"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["statut"] == "terminee"
+
+
+def test_ac_01_2_anonymous_cannot_close_reservation(
+    client: TestClient,
+    reservation: dict[str, Any],
+) -> None:
+    response = client.patch(
+        f"/reservations/{reservation['id']}", json={"statut": "terminee"}
+    )
+
+    assert response.status_code == 401
+
+
+def test_ac_01_3_other_user_cannot_close_reservation(
+    client_carol: TestClient,
+    reservation: dict[str, Any],
+) -> None:
+    response = client_carol.patch(
+        f"/reservations/{reservation['id']}", json={"statut": "terminee"}
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("status", ["annulee", "terminee"])
+def test_ac_01_4_only_active_reservations_can_be_closed(
+    client_alice: TestClient,
+    db: Session,
+    reservation: dict[str, Any],
+    status: str,
+) -> None:
+    stored = db.get(Reservation, reservation["id"])
+    assert stored is not None
+    stored.statut = status
+    db.commit()
+
+    response = client_alice.patch(
+        f"/reservations/{reservation['id']}", json={"statut": "terminee"}
+    )
+
+    assert response.status_code == 409
+    assert (
+        client_alice.get(f"/reservations/{reservation['id']}").json()["statut"]
+        == status
+    )
+
+
+def test_ac_01_5_missing_reservation_cannot_be_closed(
+    client_alice: TestClient,
+) -> None:
+    response = client_alice.patch(
+        "/reservations/999999", json={"statut": "terminee"}
+    )
+
+    assert response.status_code == 404

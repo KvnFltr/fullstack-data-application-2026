@@ -52,3 +52,12 @@ class Reservation(Base):
 
     item: Mapped["Item"] = relationship(back_populates="reservations")
     borrower: Mapped["User"] = relationship(back_populates="reservations")
+    avis: Mapped["Avis | None"] = relationship(
+        back_populates="reservation",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+    @property
+    def avis_depose(self) -> bool:
+        return self.avis is not None

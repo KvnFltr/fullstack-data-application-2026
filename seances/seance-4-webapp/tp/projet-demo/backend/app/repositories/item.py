@@ -1,7 +1,9 @@
-from sqlalchemy import select
+from sqlalchemy import Float, cast, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.models.avis import Avis
 from app.models.item import Item
+from app.models.reservation import Reservation
 
 
 class ItemRepository:
@@ -11,6 +13,27 @@ class ItemRepository:
     def get(self, item_id: int) -> Item | None:
         return self.db.get(Item, item_id)
 
+    def get_with_reputation(
+        self, item_id: int
+    ) -> tuple[Item, float | None, int] | None:
+        stmt = (
+            select(
+                Item,
+                cast(func.avg(Avis.note), Float),
+                func.count(Avis.id),
+            )
+            .outerjoin(Reservation, Reservation.item_id == Item.id)
+            .outerjoin(Avis, Avis.reservation_id == Reservation.id)
+            .where(Item.id == item_id)
+            .group_by(Item.id)
+            .options(selectinload(Item.owner))
+        )
+        row = self.db.execute(stmt).one_or_none()
+        if row is None:
+            return None
+        item, average_rating, review_count = row
+        return item, average_rating, review_count
+
     def list(
         self,
         *,
@@ -18,8 +41,16 @@ class ItemRepository:
         limit: int = 20,
         q: str | None = None,
         disponible: bool | None = None,
-    ) -> list[Item]:
-        stmt = select(Item)
+    ) -> list[tuple[Item, float | None, int]]:
+        stmt = (
+            select(
+                Item,
+                cast(func.avg(Avis.note), Float),
+                func.count(Avis.id),
+            )
+            .outerjoin(Reservation, Reservation.item_id == Item.id)
+            .outerjoin(Avis, Avis.reservation_id == Reservation.id)
+        )
         if q:
             stmt = stmt.where(Item.titre.ilike(f"%{q}%"))
         if disponible is not None:
@@ -27,10 +58,14 @@ class ItemRepository:
         stmt = (
             stmt.options(selectinload(Item.owner))
             .order_by(Item.created_at.desc(), Item.id.desc())
+            .group_by(Item.id)
             .offset(skip)
             .limit(limit)
         )
-        return list(self.db.scalars(stmt))
+        return [
+            (item, average_rating, review_count)
+            for item, average_rating, review_count in self.db.execute(stmt)
+        ]
 
     def add(self, item: Item) -> Item:
         self.db.add(item)
