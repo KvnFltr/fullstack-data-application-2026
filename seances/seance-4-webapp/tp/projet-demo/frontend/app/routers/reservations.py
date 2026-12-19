@@ -53,10 +53,63 @@ def cancel_reservation(
     try:
         api_client.cancel_reservation(reservation_id, token)
     except ApiError as exc:
-        if exc.status_code != 409:
+        if exc.status_code not in (403, 404, 409, 422):
             raise
-        return RedirectResponse(
-            f"/items/{item_id}?confirmation=Cette réservation est déjà annulée.",
-            status_code=303,
+        return item_detail(
+            request,
+            item_id,
+            token,
+            errors=exc.messages(),
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(f"/items/{item_id}", status_code=303)
+
+
+@router.post("/reservations/{reservation_id}/terminer")
+def complete_reservation(
+    request: Request,
+    token: AccessToken,
+    reservation_id: int,
+    item_id: int = Form(...),
+):
+    try:
+        api_client.complete_reservation(reservation_id, token)
+    except ApiError as exc:
+        if exc.status_code not in (403, 404, 409, 422):
+            raise
+        return item_detail(
+            request,
+            item_id,
+            token,
+            errors=exc.messages(),
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(f"/items/{item_id}", status_code=303)
+
+
+@router.post("/reservations/{reservation_id}/avis")
+def create_review(
+    request: Request,
+    token: AccessToken,
+    reservation_id: int,
+    item_id: int = Form(...),
+    note: int = Form(...),
+    commentaire: str = Form(""),
+):
+    try:
+        api_client.create_review(
+            reservation_id,
+            {"note": note, "commentaire": commentaire or None},
+            token,
+        )
+    except ApiError as exc:
+        if exc.status_code not in (403, 404, 409, 422):
+            raise
+        return item_detail(
+            request,
+            item_id,
+            token,
+            errors=exc.messages(),
+            status_code=exc.status_code,
         )
     return RedirectResponse(f"/items/{item_id}", status_code=303)
