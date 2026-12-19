@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflitMetier, RessourceIntrouvable
+from app.core.exceptions import AccesRefuse, ConflitMetier, RessourceIntrouvable
 from app.models.reservation import Reservation
 from app.repositories.item import ItemRepository
 from app.repositories.reservation import ReservationRepository
@@ -29,24 +29,42 @@ class ReservationService:
             )
         return reservation
 
-    def create_reservation(self, payload: ReservationCreate) -> Reservation:
+    def create_reservation(
+        self, payload: ReservationCreate, *, borrower_id: int
+    ) -> Reservation:
         item = self.item_repository.get(payload.item_id)
         if item is None:
             raise RessourceIntrouvable(f"Item {payload.item_id} introuvable")
         if not item.disponible:
             raise ConflitMetier("Cet item n'est pas disponible")
+        if item.owner_id == borrower_id:
+            raise ConflitMetier("Le propriétaire ne peut pas réserver son matériel")
         if self.repository.has_active_overlap(
             item_id=payload.item_id,
             date_debut=payload.date_debut,
             date_fin=payload.date_fin,
         ):
             raise ConflitMetier("Une réservation active existe déjà sur ce créneau")
-        return self.repository.add(Reservation(**payload.model_dump()))
+        return self.repository.add(
+            Reservation(**payload.model_dump(), borrower_id=borrower_id)
+        )
 
     def cancel_reservation(
-        self, reservation_id: int, payload: ReservationUpdate
+        self,
+        reservation_id: int,
+        payload: ReservationUpdate,
+        *,
+        current_user_id: int,
     ) -> Reservation:
         reservation = self.get_reservation(reservation_id)
+        item = self.item_repository.get(reservation.item_id)
+        if item is None:
+            raise RessourceIntrouvable(f"Item {reservation.item_id} introuvable")
+        if (
+            reservation.borrower_id != current_user_id
+            and item.owner_id != current_user_id
+        ):
+            raise AccesRefuse("Vous ne pouvez pas annuler cette réservation")
         if reservation.statut != "active":
             raise ConflitMetier("Seule une réservation active peut être annulée")
         reservation.statut = payload.statut

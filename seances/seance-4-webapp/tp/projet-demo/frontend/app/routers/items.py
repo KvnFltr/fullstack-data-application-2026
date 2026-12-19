@@ -4,6 +4,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.api_client import ApiError, api_client
+from app.auth import AccessToken
 from app.templating import templates
 
 router = APIRouter()
@@ -30,6 +31,7 @@ def new_item_form(request: Request):
 @router.post("/items", response_class=HTMLResponse)
 def create_item(
     request: Request,
+    token: AccessToken,
     titre: str = Form(...),
     description: str = Form(""),
     tarif_jour: float = Form(...),
@@ -46,8 +48,8 @@ def create_item(
             {
                 **values,
                 "description": description or None,
-                "owner_id": 1,  # TODO séance 5 : utiliser l'utilisateur connecté
-            }
+            },
+            token,
         )
     except ApiError as exc:
         if exc.status_code != 422:
@@ -65,6 +67,7 @@ def create_item(
 def item_detail(
     request: Request,
     item_id: int,
+    token: AccessToken,
     errors: list[str] | None = None,
     reservation_values: dict[str, str] | None = None,
     confirmation: str | None = None,
@@ -76,7 +79,9 @@ def item_detail(
         name="items/detail.html",
         context={
             "item": item,
-            "reservations": api_client.list_reservations(item_id),
+            "reservations": (
+                api_client.list_reservations(item_id, token) if token else []
+            ),
             "errors": errors or [],
             "reservation_values": reservation_values or {},
             "confirmation": confirmation,

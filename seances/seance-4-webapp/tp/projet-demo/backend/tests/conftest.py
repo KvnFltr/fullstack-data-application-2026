@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import get_db
 from app.core.config import settings
+from app.core.security import create_access_token
 from app.main import app
 from app.models import Base, Item, Reservation, User
 
@@ -40,18 +41,41 @@ def clear_test_data() -> Iterator[None]:
 
 
 @pytest.fixture
-def owner_id() -> int:
+def db() -> Iterator[Session]:
     with TestSessionLocal() as db:
-        owner = User(
-            email="owner@example.test",
-            password_hash="test-hash",
-            display_name="Test Owner",
+        yield db
+
+
+def _create_user(email: str, display_name: str) -> User:
+    with TestSessionLocal() as db:
+        user = User(
+            email=email,
+            password_hash="x",
+            display_name=display_name,
         )
-        db.add(owner)
-        db.flush()
-        owner_id = owner.id
+        db.add(user)
         db.commit()
-        return owner_id
+        db.refresh(user)
+        return user
+
+
+@pytest.fixture
+def alice() -> User:
+    return _create_user("alice@example.com", "Alice")
+
+
+@pytest.fixture
+def bob() -> User:
+    return _create_user("bob@example.com", "Bob")
+
+
+@pytest.fixture
+def carol() -> User:
+    return _create_user("carol@example.com", "Carol")
+
+
+def _bearer(user: User) -> dict[str, str]:
+    return {"Authorization": f"Bearer {create_access_token(user.id)}"}
 
 
 @pytest.fixture
@@ -74,13 +98,30 @@ def client() -> Iterator[TestClient]:
 
 
 @pytest.fixture
+def client_alice(client: TestClient, alice: User) -> Iterator[TestClient]:
+    with TestClient(app, headers=_bearer(alice)) as authenticated_client:
+        yield authenticated_client
+
+
+@pytest.fixture
+def client_bob(client: TestClient, bob: User) -> Iterator[TestClient]:
+    with TestClient(app, headers=_bearer(bob)) as authenticated_client:
+        yield authenticated_client
+
+
+@pytest.fixture
+def client_carol(client: TestClient, carol: User) -> Iterator[TestClient]:
+    with TestClient(app, headers=_bearer(carol)) as authenticated_client:
+        yield authenticated_client
+
+
+@pytest.fixture
 def item_velo(
-    client: TestClient, owner_id: int
+    client_alice: TestClient,
 ) -> dict[str, Any]:
-    response = client.post(
+    response = client_alice.post(
         "/items",
         json={
-            "owner_id": owner_id,
             "titre": "Vélo de ville",
             "description": "Trois vitesses",
             "tarif_jour": 8.5,

@@ -4,9 +4,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ItemCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    owner_id: int = Field(ge=1)
     titre: str = Field(min_length=3, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     tarif_jour: Decimal = Field(gt=0)
@@ -14,7 +11,6 @@ class ItemCreate(BaseModel):
 
 
 class ItemUpdate(BaseModel):
-    owner_id: int | None = Field(default=None, ge=1)
     titre: str | None = Field(default=None, min_length=3, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     tarif_jour: Decimal | None = Field(default=None, gt=0)

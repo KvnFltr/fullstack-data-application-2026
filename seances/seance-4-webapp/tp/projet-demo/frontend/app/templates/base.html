@@ -7,6 +7,17 @@
 </head>
 <body>
   <main>
+    <nav>
+      <a href="/items">GearShare</a>
+      {% if request.cookies.get("access_token") %}
+      <form method="post" action="/deconnexion">
+        <button type="submit">Se déconnecter</button>
+      </form>
+      {% else %}
+      <a href="/connexion">Se connecter</a>
+      <a href="/inscription">Créer un compte</a>
+      {% endif %}
+    </nav>
     {% block content %}{% endblock %}
   </main>
 </body>

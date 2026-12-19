@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Path, Query, Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import DbSession
+from app.api.deps import CurrentUser, DbSession
 from app.models.item import Item
 from app.repositories.item import ItemRepository
 from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
@@ -28,8 +28,10 @@ def list_items(
 
 
 @router.post("", response_model=ItemRead, status_code=201)
-def create_item(payload: ItemCreate, db: DbSession) -> Item:
-    return _service(db).create_item(payload)
+def create_item(
+    payload: ItemCreate, current_user: CurrentUser, db: DbSession
+) -> Item:
+    return _service(db).create_item(payload, owner_id=current_user.id)
 
 
 @router.get("/{item_id}", response_model=ItemRead)
@@ -39,18 +41,30 @@ def get_item(db: DbSession, item_id: int = Path(ge=1)) -> Item:
 
 @router.put("/{item_id}", response_model=ItemRead)
 def replace_item(
-    item_id: int, payload: ItemCreate, db: DbSession
+    item_id: int,
+    payload: ItemCreate,
+    current_user: CurrentUser,
+    db: DbSession,
 ) -> Item:
-    return _service(db).replace_item(item_id, payload)
+    return _service(db).replace_item(
+        item_id, payload, current_user_id=current_user.id
+    )
 
 
 @router.patch("/{item_id}", response_model=ItemRead)
 def update_item(
-    item_id: int, payload: ItemUpdate, db: DbSession
+    item_id: int,
+    payload: ItemUpdate,
+    current_user: CurrentUser,
+    db: DbSession,
 ) -> Item:
-    return _service(db).update_item(item_id, payload)
+    return _service(db).update_item(
+        item_id, payload, current_user_id=current_user.id
+    )
 
 
 @router.delete("/{item_id}", status_code=204, response_class=Response)
-def delete_item(db: DbSession, item_id: int = Path(ge=1)) -> None:
-    _service(db).delete_item(item_id)
+def delete_item(
+    current_user: CurrentUser, db: DbSession, item_id: int = Path(ge=1)
+) -> None:
+    _service(db).delete_item(item_id, current_user_id=current_user.id)

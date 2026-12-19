@@ -2,85 +2,81 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Reservation, User
 
 
-def test_creer_reservation_puis_la_relire(
-    client: TestClient, item_velo: dict[str, Any], owner_id: int
-) -> None:
-    response = client.post(
+@pytest.fixture
+def reservation(
+    client_bob: TestClient, item_velo: dict[str, Any]
+) -> dict[str, Any]:
+    response = client_bob.post(
         "/reservations",
         json={
             "item_id": item_velo["id"],
-            "borrower_id": owner_id,
-            "date_debut": "2026-09-01",
-            "date_fin": "2026-09-05",
+            "date_debut": "2027-09-01",
+            "date_fin": "2027-09-05",
+        },
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_creer_reservation_puis_la_relire(
+    client_bob: TestClient, item_velo: dict[str, Any]
+) -> None:
+    response = client_bob.post(
+        "/reservations",
+        json={
+            "item_id": item_velo["id"],
+            "date_debut": "2027-09-01",
+            "date_fin": "2027-09-05",
         },
     )
 
     assert response.status_code == 201
-    reservation = response.json()
-    assert reservation["statut"] == "active"
-    assert client.get(f"/reservations/{reservation['id']}").json() == reservation
+    created = response.json()
+    assert created["statut"] == "active"
+    assert client_bob.get(f"/reservations/{created['id']}").json() == created
 
 
 def test_annuler_deux_fois_renvoie_409(
-    client: TestClient, item_velo: dict[str, Any], owner_id: int
+    client_bob: TestClient, reservation: dict[str, Any]
 ) -> None:
-    creation = client.post(
-        "/reservations",
-        json={
-            "item_id": item_velo["id"],
-            "borrower_id": owner_id,
-            "date_debut": "2026-09-01",
-            "date_fin": "2026-09-05",
-        },
-    )
-    reservation_id = creation.json()["id"]
-    first_cancel = client.patch(
-        f"/reservations/{reservation_id}", json={"statut": "annulee"}
-    )
+    path = f"/reservations/{reservation['id']}"
+    first_cancel = client_bob.patch(path, json={"statut": "annulee"})
     assert first_cancel.status_code == 200
 
-    response = client.patch(
-        f"/reservations/{reservation_id}", json={"statut": "annulee"}
-    )
+    response = client_bob.patch(path, json={"statut": "annulee"})
 
     assert response.status_code == 409
-    assert client.get(f"/reservations/{reservation_id}").json()["statut"] == "annulee"
-
-
-def test_annulation_reservation_absente_renvoie_404(client: TestClient) -> None:
-    response = client.patch(
-        "/reservations/999", json={"statut": "annulee"}
-    )
-
-    assert response.status_code == 404
+    assert client_bob.get(path).json()["statut"] == "annulee"
 
 
 def test_dates_incoherentes_renvoient_422(
-    client: TestClient, item_velo: dict[str, Any], owner_id: int
+    client_bob: TestClient, item_velo: dict[str, Any]
 ) -> None:
-    response = client.post(
+    response = client_bob.post(
         "/reservations",
         json={
             "item_id": item_velo["id"],
-            "borrower_id": owner_id,
-            "date_debut": "2026-09-05",
-            "date_fin": "2026-09-01",
+            "date_debut": "2027-09-05",
+            "date_fin": "2027-09-01",
         },
     )
 
     assert response.status_code == 422
 
 
-def test_item_absent_renvoie_404(client: TestClient, owner_id: int) -> None:
-    response = client.post(
+def test_item_absent_renvoie_404(client_bob: TestClient) -> None:
+    response = client_bob.post(
         "/reservations",
         json={
             "item_id": 999999,
-            "borrower_id": owner_id,
-            "date_debut": "2027-01-10",
-            "date_fin": "2027-01-15",
+            "date_debut": "2027-09-01",
+            "date_fin": "2027-09-05",
         },
     )
 
@@ -88,46 +84,39 @@ def test_item_absent_renvoie_404(client: TestClient, owner_id: int) -> None:
 
 
 def test_item_indisponible_renvoie_409(
-    client: TestClient, item_velo: dict[str, Any], owner_id: int
+    client_alice: TestClient,
+    client_bob: TestClient,
+    item_velo: dict[str, Any],
 ) -> None:
-    update = client.patch(
+    update = client_alice.patch(
         f"/items/{item_velo['id']}", json={"disponible": False}
     )
     assert update.status_code == 200
 
-    response = client.post(
+    response = client_bob.post(
         "/reservations",
         json={
             "item_id": item_velo["id"],
-            "borrower_id": owner_id,
-            "date_debut": "2027-01-10",
-            "date_fin": "2027-01-15",
+            "date_debut": "2027-09-01",
+            "date_fin": "2027-09-05",
         },
     )
 
     assert response.status_code == 409
-    assert client.get("/reservations").json() == []
+    assert client_bob.get("/reservations").json() == []
 
 
-def test_lister_reservations_filtre_par_item(
-    client: TestClient, item_velo: dict[str, Any], owner_id: int
+def test_listing_filtre_par_item(
+    client_bob: TestClient,
+    item_velo: dict[str, Any],
+    reservation: dict[str, Any],
 ) -> None:
-    client.post(
-        "/reservations",
-        json={
-            "item_id": item_velo["id"],
-            "borrower_id": owner_id,
-            "date_debut": "2026-09-01",
-            "date_fin": "2026-09-05",
-        },
-    )
-
-    response = client.get(
+    response = client_bob.get(
         "/reservations", params={"item_id": item_velo["id"], "limit": 1}
     )
 
     assert response.status_code == 200
-    assert len(response.json()) == 1
+    assert [row["id"] for row in response.json()] == [reservation["id"]]
 
 
 @pytest.mark.parametrize(
@@ -142,32 +131,152 @@ def test_lister_reservations_filtre_par_item(
     ],
 )
 def test_chevauchement_reservations(
-    client: TestClient,
+    client_bob: TestClient,
+    client_carol: TestClient,
     item_velo: dict[str, Any],
-    owner_id: int,
     date_debut: str,
     date_fin: str,
     expected_status: int,
 ) -> None:
-    existing = client.post(
+    existing = client_bob.post(
         "/reservations",
         json={
             "item_id": item_velo["id"],
-            "borrower_id": owner_id,
             "date_debut": "2027-01-10",
             "date_fin": "2027-01-15",
         },
     )
     assert existing.status_code == 201
 
+    response = client_carol.post(
+        "/reservations",
+        json={
+            "item_id": item_velo["id"],
+            "date_debut": date_debut,
+            "date_fin": date_fin,
+        },
+    )
+
+    assert response.status_code == expected_status
+
+
+def test_emprunteur_vient_du_jeton(
+    client_alice: TestClient,
+    client_bob: TestClient,
+    alice: User,
+    db: Session,
+    bob: User,
+) -> None:
+    item = client_bob.post(
+        "/items", json={"titre": "Tente", "tarif_jour": 10}
+    ).json()
+
+    response = client_alice.post(
+        "/reservations",
+        json={
+            "item_id": item["id"],
+            "borrower_id": bob.id,
+            "date_debut": "2027-10-01",
+            "date_fin": "2027-10-03",
+        },
+    )
+
+    assert response.status_code == 201
+    stored = db.scalar(
+        select(Reservation).where(Reservation.id == response.json()["id"])
+    )
+    assert stored is not None
+    assert stored.borrower_id == alice.id
+    assert stored.borrower_id != bob.id
+
+
+@pytest.mark.parametrize(
+    ("identity", "expected_status"),
+    [
+        ("anonymous", 401),
+        ("owner", 200),
+        ("borrower", 200),
+        ("other", 200),
+    ],
+)
+def test_lecture_reservation_requiert_un_compte(
+    request: pytest.FixtureRequest,
+    reservation: dict[str, Any],
+    identity: str,
+    expected_status: int,
+) -> None:
+    client = {
+        "anonymous": request.getfixturevalue("client"),
+        "owner": request.getfixturevalue("client_alice"),
+        "borrower": request.getfixturevalue("client_bob"),
+        "other": request.getfixturevalue("client_carol"),
+    }[identity]
+
+    assert client.get("/reservations").status_code == expected_status
+    assert (
+        client.get(f"/reservations/{reservation['id']}").status_code
+        == expected_status
+    )
+
+
+@pytest.mark.parametrize(
+    ("identity", "expected_status"),
+    [
+        ("anonymous", 401),
+        ("owner", 409),
+        ("borrower", 201),
+        ("other", 201),
+    ],
+)
+def test_creation_reservation_requiert_un_compte_et_refuse_le_proprietaire(
+    request: pytest.FixtureRequest,
+    item_velo: dict[str, Any],
+    identity: str,
+    expected_status: int,
+) -> None:
+    client = {
+        "anonymous": request.getfixturevalue("client"),
+        "owner": request.getfixturevalue("client_alice"),
+        "borrower": request.getfixturevalue("client_bob"),
+        "other": request.getfixturevalue("client_carol"),
+    }[identity]
+
     response = client.post(
         "/reservations",
         json={
             "item_id": item_velo["id"],
-            "borrower_id": owner_id,
-            "date_debut": date_debut,
-            "date_fin": date_fin,
+            "date_debut": "2027-11-01",
+            "date_fin": "2027-11-03",
         },
+    )
+
+    assert response.status_code == expected_status
+
+
+@pytest.mark.parametrize(
+    ("identity", "expected_status"),
+    [
+        ("anonymous", 401),
+        ("owner", 200),
+        ("borrower", 200),
+        ("other", 403),
+    ],
+)
+def test_annulation_reservation_est_reservee_aux_parties(
+    request: pytest.FixtureRequest,
+    reservation: dict[str, Any],
+    identity: str,
+    expected_status: int,
+) -> None:
+    client = {
+        "anonymous": request.getfixturevalue("client"),
+        "owner": request.getfixturevalue("client_alice"),
+        "borrower": request.getfixturevalue("client_bob"),
+        "other": request.getfixturevalue("client_carol"),
+    }[identity]
+
+    response = client.patch(
+        f"/reservations/{reservation['id']}", json={"statut": "annulee"}
     )
 
     assert response.status_code == expected_status

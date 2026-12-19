@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Inscription - GearShare{% endblock %}
+{% block content %}
+<h1>Créer un compte</h1>
+{% for erreur in erreurs %}<p class="error">{{ erreur }}</p>{% endfor %}
+<form method="post" action="/inscription">
+  <label for="display_name">Nom affiché</label>
+  <input id="display_name" name="display_name" required minlength="2" maxlength="80" value="{{ saisie.get('display_name', '') }}">
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" autocomplete="username" required value="{{ saisie.get('email', '') }}">
+  <label for="password">Mot de passe</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+  <button type="submit">Créer mon compte</button>
+</form>
+<a href="/connexion">Se connecter</a>
+{% endblock %}
