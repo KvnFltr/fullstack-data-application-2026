@@ -67,6 +67,7 @@
   - `backend/app/schemas/avis.py`
   - `backend/app/schemas/reservation.py`
   - `backend/app/repositories/avis.py`
+  - `backend/app/repositories/reservation.py`
   - `backend/app/services/avis.py`
   - `backend/app/routers/avis.py`
   - `backend/app/main.py`
@@ -81,7 +82,7 @@
   - Retourner un conflit pour un état inéligible ou un doublon, y compris si la contrainte unique
     détecte une course concurrente.
   - Rendre dans les réservations l'identifiant de l'emprunteur et l'indicateur d'avis déposé pour
-    l'affichage conditionnel.
+    l'affichage conditionnel, en préchargeant les avis pour éviter une requête par réservation.
 - **Tests à écrire** :
   - `test_ac_02_1_borrower_reviews_completed_reservation` : l'emprunteur enregistre note et
     commentaire facultatif.

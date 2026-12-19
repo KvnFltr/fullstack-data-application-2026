@@ -1,7 +1,7 @@
 from datetime import date
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.reservation import Reservation
 
@@ -11,12 +11,17 @@ class ReservationRepository:
         self.db = db
 
     def get(self, reservation_id: int) -> Reservation | None:
-        return self.db.get(Reservation, reservation_id)
+        stmt = (
+            select(Reservation)
+            .options(selectinload(Reservation.avis))
+            .where(Reservation.id == reservation_id)
+        )
+        return self.db.scalar(stmt)
 
     def list(
         self, *, item_id: int | None = None, skip: int = 0, limit: int = 20
     ) -> list[Reservation]:
-        stmt = select(Reservation)
+        stmt = select(Reservation).options(selectinload(Reservation.avis))
         if item_id is not None:
             stmt = stmt.where(Reservation.item_id == item_id)
         stmt = stmt.order_by(Reservation.id).offset(skip).limit(limit)
