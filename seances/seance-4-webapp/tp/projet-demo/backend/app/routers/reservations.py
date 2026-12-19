@@ -57,6 +57,6 @@ def update_reservation(
     db: DbSession,
     reservation_id: int = Path(ge=1),
 ) -> ReservationRead:
-    return _service(db).cancel_reservation(
+    return _service(db).update_reservation(
         reservation_id, payload, current_user_id=current_user.id
     )

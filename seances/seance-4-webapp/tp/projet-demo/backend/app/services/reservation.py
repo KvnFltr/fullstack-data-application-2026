@@ -49,7 +49,7 @@ class ReservationService:
             Reservation(**payload.model_dump(), borrower_id=borrower_id)
         )
 
-    def cancel_reservation(
+    def update_reservation(
         self,
         reservation_id: int,
         payload: ReservationUpdate,
@@ -60,12 +60,18 @@ class ReservationService:
         item = self.item_repository.get(reservation.item_id)
         if item is None:
             raise RessourceIntrouvable(f"Item {reservation.item_id} introuvable")
-        if (
-            reservation.borrower_id != current_user_id
-            and item.owner_id != current_user_id
-        ):
-            raise AccesRefuse("Vous ne pouvez pas annuler cette réservation")
+        if payload.statut == "annulee":
+            if (
+                reservation.borrower_id != current_user_id
+                and item.owner_id != current_user_id
+            ):
+                raise AccesRefuse("Vous ne pouvez pas annuler cette réservation")
+            message = "Seule une réservation active peut être annulée"
+        else:
+            if item.owner_id != current_user_id:
+                raise AccesRefuse("Seul le propriétaire peut clôturer ce prêt")
+            message = "Seule une réservation active peut être clôturée"
         if reservation.statut != "active":
-            raise ConflitMetier("Seule une réservation active peut être annulée")
+            raise ConflitMetier(message)
         reservation.statut = payload.statut
         return self.repository.update(reservation)
