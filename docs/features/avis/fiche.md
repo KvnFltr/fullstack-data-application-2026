@@ -1,7 +1,7 @@
 # Fiche feature — avis sur les prêts terminés
 
 **Statut** : validée
-**Auteurs** : groupe GearShare (membres à renseigner)
+**Auteur** : Kévin Feltrin (travail individuel)
 **Date** : 2026-12-19
 
 ## 1. Le problème
@@ -158,4 +158,4 @@ l'API, les tests et les vues d'annonces.
 ## 9. Questions ouvertes
 
 - Aucune question produit bloquante pour le MVP.
-- Les membres du groupe restent à renseigner dans la liste des auteurs.
+- Travail réalisé individuellement par Kévin Feltrin.
