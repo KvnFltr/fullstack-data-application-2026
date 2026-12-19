@@ -45,6 +45,7 @@ def create_reservation(
 
 @router.post("/reservations/{reservation_id}")
 def cancel_reservation(
+    request: Request,
     token: AccessToken,
     reservation_id: int,
     item_id: int = Form(...),
